@@ -1,0 +1,63 @@
+name: Weekly grant list (Bibliophile)
+
+on:
+  schedule:
+    # Every Monday 06:00 UTC = 07:00 in Tunisia.
+    - cron: "0 6 * * 1"
+  workflow_dispatch: {} # "Run workflow" button in the Actions tab
+
+permissions:
+  contents: write # save state/seen.json so calls are never sent twice
+  models: read    # free AI summaries with GitHub Models (uses the built-in GITHUB_TOKEN, no key to buy)
+
+concurrency:
+  group: bibliophile-grants
+  cancel-in-progress: false
+
+jobs:
+  grants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Find funding calls and send them to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node grants.mjs
+
+      - name: Keep the Excel file
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bibliophile-funds-${{ github.run_number }}
+          path: out/*.xlsx
+          if-no-files-found: ignore
+          retention-days: 90
+
+      # Runs even if sending failed halfway, so delivered calls are never repeated.
+      - name: Remember what was seen and sent
+        if: always()
+        run: |
+          [ -f state/seen.json ] || exit 0
+          git config user.name "bibliophile-grants-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/seen.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Update seen calls ($(date -u +%Y-%m-%d))"
+          for attempt in 1 2 3; do
+            git push && exit 0
+            git pull --rebase origin main
+            sleep 5
+          done
+          echo "::error::Could not save state/seen.json; next week may repeat this week's calls."
+          exit 1

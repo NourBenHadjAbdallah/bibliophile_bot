@@ -1,0 +1,4 @@
+# Bot token stays local; on GitHub it goes in Settings → Secrets.
+.env
+node_modules/
+out/
