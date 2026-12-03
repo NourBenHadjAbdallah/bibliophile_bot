@@ -62,7 +62,7 @@ const has = (folded, word) => {
   return folded.includes(' ' + w + ' ') || folded.includes(' ' + w + 's ') || (w.length >= 8 && folded.includes(' ' + w));
 };
 const hits = (folded, words) => [...new Set(words.filter(w => has(folded, w)).map(w => w.toLowerCase()))];
-const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const decode = s => String(s || '')
   .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
   .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
@@ -450,7 +450,10 @@ if (DRY) {
     catch (e) {
       // Undelivered calls are forgotten so next week sends them; delivered ones are never repeated.
       for (const m of messages.slice(i)) for (const k of m.keys) { delete state.sent[k]; delete state.seen[k]; }
-      save(); throw e;
+      save();
+      // Shown in the run's "Annotations" box, so nobody has to open the log.
+      if (process.env.GITHUB_ACTIONS) console.log('::error title=Telegram refused the message::' + String(e.message).split('%').join('%25').split("\r").join('').split("\n").join('%0A'));
+      throw e;
     }
     await sleep(600);
   }
