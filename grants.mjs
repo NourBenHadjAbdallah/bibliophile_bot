@@ -372,7 +372,15 @@ async function tg(method, body, isForm = false) {
   if (!token || !process.env.TELEGRAM_CHAT_ID) throw new Error('TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID must be set (or use DRY_RUN=1).');
   const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, isForm ? { method: 'POST', body } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json();
-  if (!j.ok) throw new Error('Telegram: ' + j.description);
+  if (!j.ok) {
+    const d = String(j.description || '');
+    const hint = /chat not found/i.test(d) ? 'TELEGRAM_CHAT_ID is wrong, or nobody pressed Start on the bot (for a group: the bot is not in the group, and group IDs start with -).'
+      : /unauthorized|not found$/i.test(d) || j.error_code === 401 || j.error_code === 404 ? 'TELEGRAM_BOT_TOKEN is wrong: copy it again from @BotFather (no spaces, no quotes).'
+      : /blocked/i.test(d) ? 'The bot was blocked: open it in Telegram and press Start again.'
+      : /kicked|not a member|have no rights/i.test(d) ? 'The bot was removed from the group or cannot write there: add it back (as admin if the group restricts messages).'
+      : '';
+    throw new Error(`Telegram: ${d}${hint ? '\n→ ' + hint : ''}`);
+  }
 }
 
 // ---------- main ----------
