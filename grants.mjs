@@ -196,10 +196,95 @@ async function jamaity(state, report) {
   return out;
 }
 
+// EU Creative Europe, Culture and Cross-sectoral strands: Tunisia is a participating country,
+// so Tunisian organisations can apply (usually with European partners). Official public search API.
+async function creativeEurope(state, report) {
+  const form = new FormData();
+  const json = o => new Blob([JSON.stringify(o)], { type: 'application/json' });
+  // type 1/2/8 = calls and topics; status 31094501/31094502 = forthcoming/open; 43251814 = Creative Europe 2021-2027.
+  form.append('query', json({ bool: { must: [{ terms: { type: ['1', '2', '8'] } }, { terms: { status: ['31094501', '31094502'] } }, { terms: { frameworkProgramme: ['43251814'] } }] } }));
+  form.append('languages', json(['en']));
+  const r = await fetch('https://api.tech.ec.europa.eu/search-api/prod/rest/search?apiKey=SEDIA&text=***&pageSize=100&pageNumber=1', { method: 'POST', body: form, headers: { 'User-Agent': UA } });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const j = await r.json();
+  const out = []; const done = new Set();
+  const m1 = (md, k) => ((md || {})[k] || [])[0] || '';
+  for (const it of j.results || []) {
+    const md = it.metadata || {};
+    const id = m1(md, 'identifier');
+    // The MEDIA strand (film, TV, games) is not open to Tunisia: keep Culture and Cross-sectoral only.
+    if (!/^CREA-(CULT|CROSS)/.test(id) || done.has(id)) continue;
+    done.add(id);
+    const key = 'EU:' + id;
+    const dl = m1(md, 'deadlineDate').slice(0, 10);
+    if (state.seen[key] || (dl && dl <= today)) continue;
+    state.seen[key] = today;
+    const title = m1(md, 'title') || m1(md, 'callTitle') || id;
+    const desc = htmlToText(m1(md, 'descriptionByte') || it.summary || '').slice(0, 5000);
+    out.push({ source: 'CreativeEurope', key, url: `https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/topic-details/${id.toLowerCase()}`,
+      title: `${title} (Creative Europe)`, text: `Call for proposals, Creative Europe Culture strand (${id}). Grant for cultural organisations; Tunisia is a participating country. ${desc}`,
+      tags: 'Creative Europe · culture · grant', region: 'Tunisia', deadline: /^20\d\d-\d\d-\d\d$/.test(dl) ? dl : null });
+  }
+  report.CreativeEurope = { listed: done.size, new: out.length };
+  return out;
+}
+
+// U.S. Embassy in Tunis and other U.S. grants that name Tunisia (official grants.gov search API, no key).
+async function grantsGov(state, report) {
+  const post = (path, body) => fetch('https://api.grants.gov/v1/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': UA }, body: JSON.stringify(body) }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+  const j = await post('search2', { keyword: 'Tunisia', oppStatuses: 'forecasted|posted', rows: 50 });
+  const hitsList = j.data?.oppHits || [];
+  const out = [];
+  for (const h of hitsList) {
+    const key = 'GrantsGov:' + h.id;
+    if (state.seen[key]) continue;
+    state.seen[key] = today;
+    await sleep(PAUSE_MS);
+    let syn = {};
+    try { syn = (await post('fetchOpportunity', { opportunityId: Number(h.id) })).data?.synopsis || {}; } catch (e) { report.errors.push('GrantsGov: ' + e.message); }
+    const close = h.closeDate ? (([m, d, y]) => iso(+y, +m, +d))(h.closeDate.split('/')) : null;
+    out.push({ source: 'GrantsGov', key, url: `https://www.grants.gov/search-results-detail/${h.id}`, title: `${h.title} (${h.agency || h.agencyCode || 'U.S.'})`,
+      text: `Grant, call for applications. ${htmlToText(syn.synopsisDesc || '')} Eligible: ${htmlToText(syn.applicantEligibilityDesc || '')}`.slice(0, 8000),
+      tags: 'U.S. grant · Tunisia', region: 'Tunisia', deadline: close && close > today ? close : null });
+  }
+  report.GrantsGov = { listed: hitsList.length, new: out.length };
+  return out;
+}
+
+// Culture Funding Watch (Tunisian site): funding for culture in Africa and the MENA region.
+// Its pages hold little text, so the title and link name carry most of the information.
+async function cultureFundingWatch(state, report) {
+  const xml = await get('https://culturefundingwatch.com/sitemap-post-type-opportunities.xml');
+  const urls = [...new Set([...xml.matchAll(/<loc>(https:\/\/culturefundingwatch\.com\/en\/opportunities\/[^<]+)<\/loc>/g)].map(m => m[1].trim()))]
+    .filter(u => u.split('/').filter(Boolean).length > 4);
+  if (!urls.length) throw new Error('no opportunities in sitemap');
+  const NEWEST = CONFIG.cfwNewestPerRun || 80;
+  // First time: only the newest entries count; older ones are marked as seen (the sitemap lists newest first).
+  if (!Object.keys(state.seen).some(k => k.startsWith('CFW:'))) for (const u of urls.slice(NEWEST)) state.seen['CFW:' + u] = today;
+  const out = []; let opened = 0;
+  for (const u of urls.slice(0, NEWEST)) {
+    const key = 'CFW:' + u;
+    if (state.seen[key]) continue;
+    const slug = u.split('/').filter(Boolean).pop();
+    if (/(^|-)(job|jobs|vacancy|vacancies|consultant|consultancy|scholarship|master|masters|phd|internship|stage|emploi|recrutement|recruitment|officer|manager|coordinator|assistant|tender)(-|$)/.test(slug)) { state.seen[key] = today; continue; }
+    if (opened >= (CONFIG.cfwMaxPagesPerRun || 40)) break;
+    opened++;
+    await sleep(PAUSE_MS);
+    let html;
+    try { html = await get(u); } catch (e) { if (/HTTP (404|410)/.test(e.message)) state.seen[key] = today; else report.errors.push('CFW: ' + e.message); continue; }
+    state.seen[key] = today;
+    const title = decode((html.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/\s*[–-]\s*CFW\s*$/, '').trim() || slug.replace(/-/g, ' ');
+    const body = htmlToText((html.match(/<article[\s\S]*?<\/article>/i) || [''])[0]).slice(0, 4000);
+    out.push({ source: 'CFW', key, url: u, title, text: `${title}. ${slug.replace(/-/g, ' ')}. ${body}`, tags: 'Africa · MENA · culture', region: 'Africa · MENA' });
+  }
+  report.CFW = { listed: urls.length, new: out.length, opened };
+  return out;
+}
+
 // ---------- matching ----------
 
 function evaluate(c) {
-  const all = fold(c.title + ' ' + c.tags + ' ' + c.text);
+  const all = fold(c.title + ' ' + c.tags + ' ' + (c.region || '') + ' ' + c.text);
   const head = fold(c.title + ' ' + c.tags + ' ' + c.text.slice(0, 1500));
   const titleF = fold(c.title);
   const why = [];
@@ -216,15 +301,20 @@ function evaluate(c) {
   const member = hits(head, CONFIG.memberWords);
   // News posts ("results", "new director", "exhibition opening") also talk about grants: a real call says it is open.
   const apply = hits(head, CONFIG.applyWords || []);
-  if (c.source !== 'Jamaity' && !apply.length) return { drop: 'no open call / application wording' };
-  if (!funding.length && !member.length && !jamaityCall) return { drop: 'not a funding call' };
+  const listsOnlyCalls = ['Jamaity', 'CreativeEurope', 'GrantsGov', 'CFW'].includes(c.source);
+  if (!listsOnlyCalls && !apply.length) return { drop: 'no open call / application wording' };
+  if (!funding.length && !member.length && !jamaityCall && !['CreativeEurope', 'GrantsGov'].includes(c.source)) return { drop: 'not a funding call' };
 
   const topic = hits(all, CONFIG.topicWords);
   const culture = hits(all, CONFIG.cultureWords);
   const civil = hits(all, CONFIG.civilWords);
   // Not about books or culture, but open to associations in Tunisia: a "general funding" call, still worth a look.
   const civilHead = hits(head, CONFIG.civilWords);
-  const general = !topic.length && !culture.length && civilHead.length > 0 && (c.source === 'Jamaity' || hits(all, ['tunisia', 'tunisie', 'تونس']).length > 0)
+  // Culture Funding Watch lists every art form (photo, posters, painting): keep books/literature, or calls for Arab/African/MENA applicants.
+  if (c.source === 'CFW' && !topic.length && !/(arab|arabe|mena|middle east|africa|african|afrique|africain|maghreb|tunisia|tunisie|mediterranean)|عرب|إفريقي|تونس/i.test(c.title)) return { drop: 'CFW: other art form, not for Arab/African applicants' };
+  // Creative Europe: journalism (NEWS) and Ukraine-only calls do not fit the association.
+  if (c.source === 'CreativeEurope' && /news -|journalism|media freedom|media literacy|ukrain/i.test(c.title)) return { drop: 'Creative Europe: journalism or Ukraine-only' };
+  const general = c.source === 'GrantsGov' && !topic.length ? true : !topic.length && !culture.length && civilHead.length > 0 && (c.source === 'Jamaity' || hits(all, ['tunisia', 'tunisie', 'تونس']).length > 0)
     && !hits(fold(c.title), ['entrepreneur', 'entrepreneurs', 'entrepreneuriat', 'entreprise', 'entreprises', 'startup', 'startups', 'pme', 'tpe']).length;
   if (!topic.length && !culture.length && !general) return { drop: 'not about books/culture' };
 
@@ -240,11 +330,13 @@ function evaluate(c) {
   if (civil.length) { s += 6; why.push('جمعيات/شباب'); }
   if (funding.length || jamaityCall) s += 15;
   if (member.length) s += 6;
-  if (regionOk.some(r => /tunis|تونس/.test(r)) || c.source === 'Jamaity') { s += 15; why.push('مفتوح لتونس'); }
+  if (regionOk.some(r => /tunis|تونس/i.test(r)) || c.source === 'Jamaity') { s += 15; why.push('مفتوح لتونس'); }
   else if (regionOk.some(r => /arab|عرب|mena|maghreb|north africa|afrique du nord|العربية/.test(r)) || c.source === 'Mawred') { s += 12; why.push('المنطقة العربية'); }
   else if (regionOk.some(r => /africa|afrique|mediterran|euromed/.test(r))) { s += 8; why.push('إفريقيا/المتوسط'); }
   else { s += 5; why.push('دولي'); }
 
+  // Calls made for Tunisian organisations (U.S. Embassy in Tunis) are always worth a look.
+  if (c.source === 'GrantsGov') s = Math.max(s, 40);
   if (general) { s = Math.min(s, 45); why.unshift('تمويل عام للجمعيات'); }
   const deadline = c.deadline || findDeadline(c.title + '\n' + c.text);
   if (deadline && deadline <= today) return { drop: 'deadline passed ' + deadline };
@@ -274,13 +366,18 @@ async function aiSummaries(calls, report) {
     try {
       const r = await fetch('https://models.github.ai/inference/chat/completions', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ model: CONFIG.ai.model, messages, temperature: 0.2, response_format: { type: 'json_object' } }),
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+        body: JSON.stringify({ model: CONFIG.ai.model, messages, temperature: 0.2 }),
       });
       if (r.status === 429) { report.errors.push('AI: daily free limit reached'); break; }
-      if (!r.ok) { report.errors.push(`AI: HTTP ${r.status}`); if (r.status === 401 || r.status === 403) break; continue; }
-      const j = await r.json();
-      const a = JSON.parse(j.choices?.[0]?.message?.content || '{}');
+      const raw = await r.text();
+      if (!r.ok) { report.errors.push(`AI: HTTP ${r.status} ${raw.slice(0, 80)}`); if (r.status === 401 || r.status === 403) break; continue; }
+      let j; try { j = JSON.parse(raw); } catch { report.errors.push(`AI: not JSON (${r.headers.get('content-type') || '?'}): ${raw.slice(0, 60)}`); break; }
+      const content = String(j.choices?.[0]?.message?.content || '');
+      // The model may wrap its JSON in ``` fences or add a sentence: keep only the {...} part.
+      const m = content.match(/\{[\s\S]*\}/);
+      if (!m) { report.errors.push(`AI: no JSON in answer: ${content.slice(0, 60)}`); continue; }
+      const a = JSON.parse(m[0]);
       const clean = v => String(v || '').replace(/<[^>]*>/g, '').slice(0, 400).trim();
       c.ai = { summary: clean(a.summary), eligible: ['نعم', 'ربما', 'لا'].includes(clean(a.eligible)) ? clean(a.eligible) : 'ربما', reason: clean(a.reason), amount: clean(a.amount) };
       const d = clean(a.deadline);
@@ -394,6 +491,9 @@ const sources = [
   ['Mawred', s => rssSource('Mawred', 'https://mawred.org/feed/', { region: 'المنطقة العربية' }, s, report)],
   ['FundsForNGOs', s => rssSource('FundsForNGOs', 'https://www.fundsforngos.org/feed/', { region: '' }, s, report)],
   ['OpportunityDesk', s => rssSource('OpportunityDesk', 'https://opportunitydesk.org/feed/', { region: '' }, s, report)],
+  ['CreativeEurope', s => creativeEurope(s, report)],
+  ['GrantsGov', s => grantsGov(s, report)],
+  ['CFW', s => cultureFundingWatch(s, report)],
   ['OpportunitiesForAfricans', s => rssSource('OpportunitiesForAfricans', 'https://www.opportunitiesforafricans.com/feed/', { region: 'Africa' }, s, report)],
 ];
 for (const [name, fn] of sources) {

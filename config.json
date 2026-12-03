@@ -366,5 +366,7 @@
       "name": "Anna Lindh Foundation – calls for civil society",
       "url": "https://www.annalindhfoundation.org/"
     }
-  ]
+  ],
+  "cfwNewestPerRun": 80,
+  "cfwMaxPagesPerRun": 40
 }
