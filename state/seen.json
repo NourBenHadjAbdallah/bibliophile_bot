@@ -397,7 +397,26 @@
   "OpportunitiesForAfricans:https://www.opportunitiesforafricans.com/the-unhcr-duolingo-university-access-programme-2027-for-bachelors-degrees/": "2026-12-03",
   "OpportunitiesForAfricans:https://www.opportunitiesforafricans.com/aesp-ipa-pan-africa-policy-challenge-2026/": "2026-12-03",
   "OpportunitiesForAfricans:https://www.opportunitiesforafricans.com/jsps-unu-postdoctoral-fellowship-programme-2027/": "2026-12-03",
-  "OpportunitiesForAfricans:https://www.opportunitiesforafricans.com/royal-society-africa-prize-2027-for-early-career-research-scientists/": "2026-12-03"
+  "OpportunitiesForAfricans:https://www.opportunitiesforafricans.com/royal-society-africa-prize-2027-for-early-career-research-scientists/": "2026-12-03",
+  "Jamaity:https://jamaity.org/opportunity/appel-a-projet-giz": "2026-12-03",
+  "Mawred:https://mawred.org/%d8%a3%d8%ae%d8%a8%d8%a7%d8%b1-%d8%a7%d9%84%d9%85%d9%88%d8%b1%d8%af/%d9%81%d8%aa%d8%ad-%d8%a8%d8%a7%d8%a8-%d8%a7%d9%84%d8%aa%d9%82%d8%af%d9%91%d9%85-%d9%84%d9%84%d8%af%d9%88%d8%b1%d8%a9-%d8%a7%d9%84%d8%ab%d8%a7%d9%86%d9%8a%d8%a9-%d9%85%d9%86-%d8%a8%d8%b1%d9%86%d8%a7/": "2026-12-03"
  },
- "sent": {}
+ "sent": {
+  "Mawred:https://mawred.org/%d8%a3%d8%ae%d8%a8%d8%a7%d8%b1-%d8%a7%d9%84%d9%85%d9%88%d8%b1%d8%af/%d9%81%d8%aa%d8%ad-%d8%a8%d8%a7%d8%a8-%d8%a7%d9%84%d8%aa%d9%82%d8%af%d9%91%d9%85-%d9%84%d9%84%d8%af%d9%88%d8%b1%d8%a9-%d8%a7%d9%84%d8%ab%d8%a7%d9%86%d9%8a%d8%a9-%d9%85%d9%86-%d8%a8%d8%b1%d9%86%d8%a7/": {
+   "key": "Mawred:https://mawred.org/%d8%a3%d8%ae%d8%a8%d8%a7%d8%b1-%d8%a7%d9%84%d9%85%d9%88%d8%b1%d8%af/%d9%81%d8%aa%d8%ad-%d8%a8%d8%a7%d8%a8-%d8%a7%d9%84%d8%aa%d9%82%d8%af%d9%91%d9%85-%d9%84%d9%84%d8%af%d9%88%d8%b1%d8%a9-%d8%a7%d9%84%d8%ab%d8%a7%d9%86%d9%8a%d8%a9-%d9%85%d9%86-%d8%a8%d8%b1%d9%86%d8%a7/",
+   "fp": "فتح باب التقدم للدورة الثانية من برنامج",
+   "title": "فتح باب التقدّم للدورة الثانية من برنامج وجهات",
+   "url": "https://mawred.org/%d8%a3%d8%ae%d8%a8%d8%a7%d8%b1-%d8%a7%d9%84%d9%85%d9%88%d8%b1%d8%af/%d9%81%d8%aa%d8%ad-%d8%a8%d8%a7%d8%a8-%d8%a7%d9%84%d8%aa%d9%82%d8%af%d9%91%d9%85-%d9%84%d9%84%d8%af%d9%88%d8%b1%d8%a9-%d8%a7%d9%84%d8%ab%d8%a7%d9%86%d9%8a%d8%a9-%d9%85%d9%86-%d8%a8%d8%b1%d9%86%d8%a7/",
+   "deadline": null,
+   "sentOn": "2026-12-03"
+  },
+  "Jamaity:https://jamaity.org/opportunity/appel-a-projet-giz": {
+   "key": "Jamaity:https://jamaity.org/opportunity/appel-a-projet-giz",
+   "fp": "projet giz",
+   "title": "Appel à projet -GIZ",
+   "url": "https://jamaity.org/opportunity/appel-a-projet-giz",
+   "deadline": "2026-12-06",
+   "sentOn": "2026-12-03"
+  }
+ }
 }
