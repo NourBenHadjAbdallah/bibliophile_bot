@@ -24,10 +24,19 @@ export default {
       if (!env.WEBHOOK_SECRET || url.searchParams.get('key') !== env.WEBHOOK_SECRET) return new Response('Forbidden', { status: 403 });
       const missing = ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'GITHUB_TOKEN', 'GITHUB_REPO'].filter(k => !env[k]);
       if (missing.length) return new Response('Missing settings: ' + missing.join(', '), { status: 500 });
-      await tg(env, 'setWebhook', { url: `${url.origin}/telegram`, secret_token: env.WEBHOOK_SECRET, allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
-      await tg(env, 'setMyCommands', { commands: [{ command: 'search', description: 'ابحث عن تمويلات الآن' }] });
+      // Settings pasted with a space or a line break at the end are a common mistake: say so plainly.
+      const spaced = ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'GITHUB_TOKEN', 'GITHUB_REPO', 'WEBHOOK_SECRET'].filter(k => env[k] !== env[k].trim());
+      if (spaced.length) return new Response('These settings have a space or line break at the start or end: ' + spaced.join(', '), { status: 400 });
+      if (!/^[A-Za-z0-9_-]{1,256}$/.test(env.WEBHOOK_SECRET)) return new Response('WEBHOOK_SECRET may only contain letters, digits, - and _ (no * or other symbols).', { status: 400 });
+      try {
+        await tg(env, 'setWebhook', { url: `${url.origin}/telegram`, secret_token: env.WEBHOOK_SECRET, allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
+        await tg(env, 'setMyCommands', { commands: [{ command: 'search', description: 'ابحث عن تمويلات الآن' }] });
+      } catch (e) {
+        const hint = /unauthorized|not found/i.test(e.message) ? ' → TELEGRAM_BOT_TOKEN is wrong: copy it again from @BotFather (the grant bot, not the job bot).' : '';
+        return new Response(`Telegram refused: ${e.message}${hint}`, { status: 500 });
+      }
       const gh = await github(env, `/repos/${env.GITHUB_REPO}/actions/workflows/${WORKFLOW}`);
-      return new Response(gh.ok ? 'OK: the bot now answers instantly. Send /start to the bot.' : `Webhook set, but GitHub said ${gh.status}: check GITHUB_TOKEN and GITHUB_REPO.`);
+      return new Response(gh.ok ? 'OK: the bot now answers instantly. Send /start to the bot.' : `Webhook set, but GitHub said ${gh.status}: check GITHUB_TOKEN (Actions: Read and write on bibliophile_bot) and GITHUB_REPO.`);
     }
 
     if (url.pathname !== '/telegram' || request.method !== 'POST') return new Response('Bibliophile bot');
