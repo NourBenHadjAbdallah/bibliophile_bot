@@ -257,7 +257,7 @@ async function cultureFundingWatch(state, report) {
   const xml = await get('https://culturefundingwatch.com/sitemap-post-type-opportunities.xml');
   const urls = [...new Set([...xml.matchAll(/<loc>(https:\/\/culturefundingwatch\.com\/en\/opportunities\/[^<]+)<\/loc>/g)].map(m => m[1].trim()))]
     .filter(u => u.split('/').filter(Boolean).length > 4);
-  if (!urls.length) throw new Error('no opportunities in sitemap');
+  if (!urls.length) throw new Error(/One moment, please|challenge/i.test(xml) ? 'site asks for a browser check (bot protection): skipped this week' : 'no opportunities in sitemap');
   const NEWEST = CONFIG.cfwNewestPerRun || 80;
   // First time: only the newest entries count; older ones are marked as seen (the sitemap lists newest first).
   if (!Object.keys(state.seen).some(k => k.startsWith('CFW:'))) for (const u of urls.slice(NEWEST)) state.seen['CFW:' + u] = today;
@@ -278,6 +278,40 @@ async function cultureFundingWatch(state, report) {
     out.push({ source: 'CFW', key, url: u, title, text: `${title}. ${slug.replace(/-/g, ' ')}. ${body}`, tags: 'Africa · MENA · culture', region: 'Africa · MENA' });
   }
   report.CFW = { listed: urls.length, new: out.length, opened };
+  return out;
+}
+
+// Donor pages with no feed (config.json → watchPages): links whose text announces a call are opened once each.
+// Every donor here works in Tunisia, so their calls are treated as open to Tunisia.
+async function watchPages(state, report) {
+  const CALL = /appel|call|subvention|grant|financement|funding|candidature|open call|منح|منحة|دعوة|تمويل|fund/i;
+  const out = [];
+  for (const p of CONFIG.watchPages || []) {
+    let html;
+    try { html = await get(p.url); } catch (e) { report.errors.push(`${p.name}: ${e.message}`); continue; }
+    const links = [];
+    for (const m of html.matchAll(/<a\b[^>]*href="([^"#]+)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+      const text = decode(m[2].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+      let url; try { url = new URL(decode(m[1]), p.url).href; } catch { continue; }
+      if (!text || !CALL.test(text) || (p.linkPrefix && !url.startsWith(new URL(p.linkPrefix, p.url).href))) continue;
+      if (!links.some(l => l.url === url)) links.push({ url, text });
+    }
+    let opened = 0;
+    for (const l of links) {
+      const key = `${p.name}:${l.url}`;
+      if (state.seen[key]) continue;
+      if (opened >= 10) break;
+      opened++;
+      await sleep(PAUSE_MS);
+      let page;
+      try { page = await get(l.url); } catch (e) { if (/HTTP (404|410)/.test(e.message)) state.seen[key] = today; else report.errors.push(`${p.name}: ${e.message}`); continue; }
+      state.seen[key] = today;
+      const title = decode((page.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || [])[1] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() || l.text.slice(0, 120);
+      const main = (page.match(/<main[\s\S]*?<\/main>/i) || page.match(/<article[\s\S]*?<\/article>/i) || [page])[0];
+      out.push({ source: p.name, key, url: l.url, title, text: htmlToText(main).replace(/\s+/g, ' ').slice(0, 8000), tags: p.tags || '', region: p.region || 'Tunisia' });
+    }
+    report[p.name] = { listed: links.length, new: opened };
+  }
   return out;
 }
 
@@ -302,7 +336,9 @@ function evaluate(c) {
   // News posts ("results", "new director", "exhibition opening") also talk about grants: a real call says it is open.
   const apply = hits(head, CONFIG.applyWords || []);
   const listsOnlyCalls = ['Jamaity', 'CreativeEurope', 'GrantsGov', 'CFW'].includes(c.source);
-  if (!listsOnlyCalls && !apply.length) return { drop: 'no open call / application wording' };
+  // Donor pages start with long menus: look for the application wording in the whole page.
+  const donorPage = (CONFIG.watchPages || []).some(p => p.name === c.source);
+  if (!listsOnlyCalls && !apply.length && !(donorPage && hits(all, CONFIG.applyWords || []).length)) return { drop: 'no open call / application wording' };
   if (!funding.length && !member.length && !jamaityCall && !['CreativeEurope', 'GrantsGov'].includes(c.source)) return { drop: 'not a funding call' };
 
   const topic = hits(all, CONFIG.topicWords);
@@ -494,6 +530,9 @@ const sources = [
   ['CreativeEurope', s => creativeEurope(s, report)],
   ['GrantsGov', s => grantsGov(s, report)],
   ['CFW', s => cultureFundingWatch(s, report)],
+  ['USEmbassyTunis', s => rssSource('USEmbassyTunis', 'https://tn.usembassy.gov/feed/', { region: 'Tunisia' }, s, report)],
+  ['IICTunis', s => rssSource('IICTunis', 'https://iictunisi.esteri.it/fr/feed/', { region: 'Tunisia' }, s, report)],
+  ['DonorPages', s => watchPages(s, report)],
   ['OpportunitiesForAfricans', s => rssSource('OpportunitiesForAfricans', 'https://www.opportunitiesforafricans.com/feed/', { region: 'Africa' }, s, report)],
 ];
 for (const [name, fn] of sources) {

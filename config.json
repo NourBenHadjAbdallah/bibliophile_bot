@@ -269,7 +269,18 @@
     "comptable",
     "agence de communication",
     "boite de communication",
-    "prestataire"
+    "prestataire",
+    "request for quotations",
+    "quotations",
+    "bourses d etudes",
+    "bourse d etudes",
+    "fulbright",
+    "voting",
+    "visa",
+    "susi",
+    "educators",
+    "study of the u s institutes",
+    "fashion"
   ],
   "regionOk": [
     "tunisia",
@@ -355,18 +366,109 @@
   },
   "manualLinks": [
     {
-      "name": "AFAC – Arab Fund for Arts and Culture (منح الصندوق العربي للثقافة والفنون)",
+      "name": "المعهد الفرنسي بتونس – Institut français de Tunisie",
+      "url": "https://www.institutfrancais-tunisie.com/"
+    },
+    {
+      "name": "معهد غوته بتونس – Goethe-Institut Tunis",
+      "url": "https://www.goethe.de/ins/tn/fr/index.html"
+    },
+    {
+      "name": "السفارة الألمانية بتونس (مشاريع صغرى)",
+      "url": "https://tunis.diplo.de/tn-fr"
+    },
+    {
+      "name": "السفارة اليابانية بتونس (منح المشاريع الشعبية)",
+      "url": "https://www.tn.emb-japan.go.jp/itpr_fr/index.html"
+    },
+    {
+      "name": "التعاون السويسري بتونس",
+      "url": "https://www.eda.admin.ch/countries/tunisia/fr/home.html"
+    },
+    {
+      "name": "بعثة الاتحاد الأوروبي بتونس – subventions",
+      "url": "https://www.eeas.europa.eu/eeas/subventions_fr?f%5B0%5D=grant_site%3ATunisia"
+    },
+    {
+      "name": "برنامج الأمم المتحدة الإنمائي UNDP تونس",
+      "url": "https://www.undp.org/fr/tunisia"
+    },
+    {
+      "name": "اليونسكو – الصندوق الدولي للتنوع الثقافي IFCD",
+      "url": "https://www.unesco.org/creativity/en/ifcd"
+    },
+    {
+      "name": "برنامج المنح الصغيرة GEF – UNDP",
+      "url": "https://sgp.undp.org/"
+    },
+    {
+      "name": "مؤسسة آنا ليند",
+      "url": "https://www.annalindhfoundation.org/"
+    },
+    {
+      "name": "EUNIC",
+      "url": "https://www.eunicglobal.eu/"
+    },
+    {
+      "name": "منظمة الهجرة الدولية IOM تونس",
+      "url": "https://tunisia.iom.int/"
+    },
+    {
+      "name": "هيئة الأمم المتحدة للمرأة UN Women",
+      "url": "https://arabstates.unwomen.org/en"
+    },
+    {
+      "name": "مؤسسة فريدريش ناومان – تونس",
+      "url": "https://www.freiheit.org/"
+    },
+    {
+      "name": "الصندوق العربي للثقافة والفنون AFAC",
       "url": "https://www.arabculturefund.org/"
     },
     {
-      "name": "Ministère des Affaires Culturelles – subventions aux associations",
-      "url": "https://www.culture.gov.tn/"
+      "name": "Culture Funding Watch (تمويل الثقافة في إفريقيا والمنطقة العربية)",
+      "url": "https://culturefundingwatch.com/en/opportunities/"
     },
     {
-      "name": "Anna Lindh Foundation – calls for civil society",
-      "url": "https://www.annalindhfoundation.org/"
+      "name": "مؤسسة دروسوس Drosos",
+      "url": "https://drosos.org/en/"
+    },
+    {
+      "name": "مؤسسة الأمير كلاوس Prince Claus Fund",
+      "url": "https://princeclausfund.nl/"
+    },
+    {
+      "name": "Pro Helvetia",
+      "url": "https://prohelvetia.ch/en/"
+    },
+    {
+      "name": "مؤسسة فورد Ford Foundation",
+      "url": "https://www.fordfoundation.org/"
+    },
+    {
+      "name": "مؤسسة أورنج تونس / BIAT / اتصالات تونس / أوريدو / تلنات / رامبورغ: تابعوا صفحاتهم على فيسبوك ولينكدإن",
+      "url": "https://www.ooredoo.tn/"
     }
   ],
   "cfwNewestPerRun": 80,
-  "cfwMaxPagesPerRun": 40
+  "cfwMaxPagesPerRun": 40,
+  "watchPages": [
+    {
+      "name": "BritishCouncil",
+      "url": "https://www.britishcouncil.tn/en/programmes/arts",
+      "linkPrefix": "/en/programmes/arts/",
+      "tags": "British Council · culture"
+    },
+    {
+      "name": "FES",
+      "url": "https://tunisia.fes.de/",
+      "linkPrefix": "/e/",
+      "tags": "Friedrich Ebert Stiftung"
+    },
+    {
+      "name": "InterregItalieTunisie",
+      "url": "https://www.italietunisie.eu/",
+      "tags": "Interreg NEXT Italie-Tunisie"
+    }
+  ]
 }

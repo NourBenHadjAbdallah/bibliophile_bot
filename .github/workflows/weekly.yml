@@ -33,7 +33,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node grants.mjs
+        run: node --max-http-header-size=131072 grants.mjs # the U.S. Embassy site sends very large headers
 
       - name: Keep the Excel file
         if: always()

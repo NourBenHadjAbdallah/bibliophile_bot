@@ -8,8 +8,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "run": "node grants.mjs",
-    "preview": "node -e \"process.env.DRY_RUN='1';process.env.NO_SAVE='1';import('./grants.mjs')\"",
+    "run": "node --max-http-header-size=131072 grants.mjs",
+    "preview": "node --max-http-header-size=131072 -e \"process.env.DRY_RUN='1';process.env.NO_SAVE='1';import('./grants.mjs')\"",
     "chat-id": "node get-chat-id.mjs"
   },
   "dependencies": {
