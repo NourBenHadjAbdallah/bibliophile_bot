@@ -1,7 +1,8 @@
 name: Search on request (🔍 button)
 
-# Every 10 minutes: has someone pressed 🔍 or sent /search in the bot's chat?
-# If yes, run the same search as on Monday (new calls only, never repeats).
+# Started at once by the Cloudflare Worker (cloudflare/worker.js) when someone presses 🔍 or sends /search.
+# Fallback until the Worker is set up: every 10 minutes, listen.mjs looks for a request in the chat
+# (it stops by itself once Telegram sends to the Worker). Same search as on Monday, new calls only.
 # The Monday list (weekly.yml) is unchanged. Free: this repository is public.
 on:
   schedule:
@@ -14,6 +15,7 @@ permissions:
 
 jobs:
   listen:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
@@ -33,7 +35,7 @@ jobs:
 
   search:
     needs: listen
-    if: needs.listen.outputs.run == 'true'
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.listen.outputs.run == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     concurrency:

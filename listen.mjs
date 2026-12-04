@@ -23,7 +23,13 @@ const SEARCH_BUTTON = '🔍 ابحث عن تمويلات الآن';
 const keyboard = { keyboard: [[{ text: SEARCH_BUTTON }]], resize_keyboard: true, is_persistent: true };
 const say = (text, extra = {}) => tg('sendMessage', { chat_id: CHAT, text, parse_mode: 'HTML', ...extra });
 
-const updates = await tg('getUpdates', { timeout: 0, allowed_updates: ['message', 'callback_query'] });
+let updates;
+try { updates = await tg('getUpdates', { timeout: 0, allowed_updates: ['message', 'callback_query'] }); }
+catch (e) {
+  // The Cloudflare Worker now receives the messages (webhook): nothing to do here.
+  if (/webhook is active|Conflict/i.test(e.message)) { console.log('Webhook active: the Cloudflare Worker handles the button.'); process.exit(0); }
+  throw e;
+}
 let wantSearch = false, wantMenu = false;
 for (const u of updates) {
   const msg = u.message || u.callback_query?.message;
