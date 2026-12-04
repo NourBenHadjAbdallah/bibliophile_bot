@@ -122,9 +122,9 @@ function findDeadline(text) {
 // ---------- state ----------
 
 function loadState() {
-  if (!existsSync(STATE_FILE)) return { seen: {}, sent: {} };
+  if (!existsSync(STATE_FILE)) return { seen: {}, sent: {}, month: null };
   const s = JSON.parse(readFileSync(STATE_FILE, 'utf8'));
-  return { seen: s.seen || {}, sent: s.sent || {} };
+  return { seen: s.seen || {}, sent: s.sent || {}, month: s.month || null };
 }
 function saveState(s) { mkdirSync(dirname(STATE_FILE), { recursive: true }); writeFileSync(STATE_FILE, JSON.stringify(s, null, 1) + '\n'); }
 
@@ -468,28 +468,35 @@ function buildMessages(calls, reminders, report, firstRun) {
 
 // ---------- Excel ----------
 
-async function buildExcel(calls, file) {
+async function buildExcel(calls, file, newKeys = new Set(), monthLabel = '') {
   const { default: ExcelJS } = await import('exceljs');
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Bibliophile grant finder';
+  wb.title = monthLabel ? 'تمويلات ' + monthLabel : 'تمويلات';
   const ws = wb.addWorksheet('التمويلات', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
   ws.columns = [
     { header: 'التقييم', key: 'stars', width: 9 }, { header: 'النقاط', key: 'score', width: 8 }, { header: 'النوع', key: 'section', width: 16 },
     { header: 'العنوان', key: 'title', width: 60 }, { header: 'آخر أجل', key: 'deadline', width: 12 }, { header: 'أيام متبقية', key: 'days', width: 10 },
     { header: 'الأهلية (ذكاء اصطناعي)', key: 'elig', width: 12 }, { header: 'الملخص (ذكاء اصطناعي)', key: 'summary', width: 60 },
     { header: 'المبلغ', key: 'amount', width: 18 }, { header: 'المنطقة', key: 'region', width: 22 }, { header: 'لماذا يناسب', key: 'why', width: 35 },
-    { header: 'المصدر', key: 'source', width: 14 }, { header: 'الرابط', key: 'link', width: 10 }, { header: 'تاريخ الإرسال', key: 'sent', width: 12 },
+    { header: 'المصدر', key: 'source', width: 14 }, { header: 'الرابط', key: 'link', width: 10 }, { header: 'أُرسل يوم', key: 'sent', width: 12 },
     { header: 'الحالة (للفريق)', key: 'status', width: 16 }, { header: 'المسؤول', key: 'owner', width: 16 },
   ];
   ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF7A4B2A' } };
+  // Newest week first, then by score.
+  calls = [...calls].sort((a, b) => (b.sent || '').localeCompare(a.sent || '') || (b.score || 0) - (a.score || 0));
   for (const c of calls) {
+    const isNew = newKeys.has(c.key);
+    const closed = c.deadline && c.deadline < today;
     const row = ws.addRow({
-      stars: '★'.repeat([...stars(c.score)].length), score: c.score, section: c.section === 'members' ? 'للأعضاء' : c.section === 'general' ? 'تمويل عام' : 'للجمعية',
-      title: c.title, deadline: c.deadline || '', days: c.deadline ? daysBetween(today, c.deadline) : '', elig: c.ai?.eligible || '',
-      summary: c.ai?.summary || '', amount: c.ai?.amount || '', region: c.region || '', why: c.why.join(' · '), source: c.source,
-      link: { text: 'فتح', hyperlink: c.url }, sent: today, status: 'جديد', owner: '',
+      stars: c.score ? '★'.repeat([...stars(c.score)].length) : '', score: c.score || '', section: c.section === 'members' ? 'للأعضاء' : c.section === 'general' ? 'تمويل عام' : 'للجمعية',
+      title: c.title, deadline: c.deadline || '', days: c.deadline ? (closed ? 'انتهى' : daysBetween(today, c.deadline)) : '', elig: c.ai?.eligible || '',
+      summary: c.ai?.summary || '', amount: c.ai?.amount || '', region: c.region || '', why: (c.why || []).join(' · '), source: c.source,
+      link: { text: 'فتح', hyperlink: c.url }, sent: c.sent || today, status: closed ? 'انتهى الأجل' : isNew ? 'جديد هذا الأسبوع' : 'من أسبوع سابق', owner: '',
     });
+    if (isNew) row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF6CC' } };
+    if (closed) row.font = { color: { argb: 'FF999999' } };
     row.getCell('link').font = { color: { argb: 'FF0563C1' }, underline: true };
     row.alignment = { vertical: 'top', wrapText: true };
   }
@@ -574,21 +581,38 @@ for (const c of calls) state.sent[c.key] = { key: c.key, fp: c.fp, title: c.titl
 for (const [k, s] of Object.entries(state.sent)) if (daysBetween(s.sentOn, today) > 365) delete state.sent[k];
 for (const [k, d] of Object.entries(state.seen)) if (daysBetween(d, today) > 365) delete state.seen[k];
 
+// The Excel file holds the whole month: every week adds its calls, and a new month starts an empty list.
+const ym = today.slice(0, 7);
+if (!state.month || state.month.ym !== ym) {
+  // First run with this feature: calls already sent earlier this month go in too (with what was kept about them).
+  const earlier = state.month ? [] : Object.values(state.sent).filter(x => (x.sentOn || '').startsWith(ym) && !calls.some(c => c.key === x.key))
+    .map(x => ({ key: x.key, title: x.title, url: x.url, deadline: x.deadline || null, sent: x.sentOn, why: [], source: x.key.split(':')[0] }));
+  state.month = { ym, items: earlier };
+}
+for (const c of calls) {
+  if (state.month.items.some(x => x.key === c.key)) continue;
+  state.month.items.push({ key: c.key, title: c.title, url: c.url, score: c.score, section: c.section, deadline: c.deadline || null, region: c.region || '',
+    why: c.why || [], source: c.source, sent: today, ai: c.ai ? { eligible: c.ai.eligible, summary: c.ai.summary, amount: c.ai.amount } : null });
+}
+const monthNames = ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const monthLabel = `${monthNames[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
+
 const messages = buildMessages(calls, reminders, report, firstRun);
-const excel = join(HERE, 'out', `bibliophile-funds-${today}.xlsx`);
-if (calls.length) { try { await buildExcel(calls, excel); } catch (e) { report.errors.push('Excel: ' + e.message); } }
+const excel = join(HERE, 'out', `bibliophile-funds-${ym}.xlsx`);
+const monthItems = state.month.items;
+if (monthItems.length) { try { await buildExcel(monthItems, excel, new Set(calls.map(c => c.key)), monthLabel); } catch (e) { report.errors.push('Excel: ' + e.message); } }
 const save = () => { if (process.env.NO_SAVE !== '1') saveState(state); };
 
 if (DRY) {
   console.log(messages.map(m => m.text).join('\n\n────────\n\n'));
-  if (calls.length && existsSync(excel)) console.log(`\n[Excel: ${excel}]`);
+  if (monthItems.length && existsSync(excel)) console.log(`\n[Excel: ${excel}]`);
 } else {
   const chat = process.env.TELEGRAM_CHAT_ID;
   for (let i = 0; i < messages.length; i++) {
     try { await tg('sendMessage', { chat_id: chat, text: messages[i].text, parse_mode: 'HTML', disable_web_page_preview: true }); }
     catch (e) {
       // Undelivered calls are forgotten so next week sends them; delivered ones are never repeated.
-      for (const m of messages.slice(i)) for (const k of m.keys) { delete state.sent[k]; delete state.seen[k]; }
+      for (const m of messages.slice(i)) for (const k of m.keys) { delete state.sent[k]; delete state.seen[k]; state.month.items = state.month.items.filter(x => x.key !== k); }
       save();
       // Shown in the run's "Annotations" box, so nobody has to open the log.
       if (process.env.GITHUB_ACTIONS) console.log('::error title=Telegram refused the message::' + String(e.message).split('%').join('%25').split("\r").join('').split("\n").join('%0A'));
@@ -596,10 +620,10 @@ if (DRY) {
     }
     await sleep(600);
   }
-  if (calls.length && existsSync(excel)) {
+  if (monthItems.length && existsSync(excel)) {
     const form = new FormData();
     form.append('chat_id', chat);
-    form.append('caption', `📊 ${calls.length} فرصة · ${fmt(today)}`);
+    form.append('caption', `📊 جدول شهر ${monthLabel}: ${monthItems.length} فرصة (${calls.length} جديدة هذا الأسبوع، بالأصفر)`);
     form.append('document', new Blob([readFileSync(excel)]), excel.split(/[\\/]/).pop());
     try { await tg('sendDocument', form, true); } catch (e) { console.error(e.message); }
   }
