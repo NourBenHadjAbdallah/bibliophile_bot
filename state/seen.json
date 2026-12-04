@@ -905,5 +905,109 @@
    "deadline": null,
    "sentOn": "2026-12-04"
   }
+ },
+ "month": {
+  "ym": "2026-12",
+  "items": [
+   {
+    "key": "Mawred:https://mawred.org/%d8%a3%d8%ae%d8%a8%d8%a7%d8%b1-%d8%a7%d9%84%d9%85%d9%88%d8%b1%d8%af/%d9%81%d8%aa%d8%ad-%d8%a8%d8%a7%d8%a8-%d8%a7%d9%84%d8%aa%d9%82%d8%af%d9%91%d9%85-%d9%84%d9%84%d8%af%d9%88%d8%b1%d8%a9-%d8%a7%d9%84%d8%ab%d8%a7%d9%86%d9%8a%d8%a9-%d9%85%d9%86-%d8%a8%d8%b1%d9%86%d8%a7/",
+    "title": "فتح باب التقدّم للدورة الثانية من برنامج وجهات",
+    "url": "https://mawred.org/%d8%a3%d8%ae%d8%a8%d8%a7%d8%b1-%d8%a7%d9%84%d9%85%d9%88%d8%b1%d8%af/%d9%81%d8%aa%d8%ad-%d8%a8%d8%a7%d8%a8-%d8%a7%d9%84%d8%aa%d9%82%d8%af%d9%91%d9%85-%d9%84%d9%84%d8%af%d9%88%d8%b1%d8%a9-%d8%a7%d9%84%d8%ab%d8%a7%d9%86%d9%8a%d8%a9-%d9%85%d9%86-%d8%a8%d8%b1%d9%86%d8%a7/",
+    "deadline": null,
+    "sent": "2026-12-03",
+    "why": [],
+    "source": "Mawred"
+   },
+   {
+    "key": "Jamaity:https://jamaity.org/opportunity/appel-a-projet-giz",
+    "title": "Appel à projet -GIZ",
+    "url": "https://jamaity.org/opportunity/appel-a-projet-giz",
+    "deadline": "2026-12-06",
+    "sent": "2026-12-03",
+    "why": [],
+    "source": "Jamaity"
+   },
+   {
+    "key": "EU:CREA-CULT-2027-LIT",
+    "title": "Circulation of European literary works (Creative Europe)",
+    "url": "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/topic-details/crea-cult-2027-lit",
+    "deadline": "2027-01-27",
+    "sent": "2026-12-03",
+    "why": [],
+    "source": "EU"
+   },
+   {
+    "key": "EU:CREA-CROSS-2027-INNOVLAB",
+    "title": "Creative Innovation Lab (Creative Europe)",
+    "url": "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/topic-details/crea-cross-2027-innovlab",
+    "deadline": "2027-04-22",
+    "sent": "2026-12-03",
+    "why": [],
+    "source": "EU"
+   },
+   {
+    "key": "EU:CREA-CULT-2027-EUPPA",
+    "title": "European Union Prize for Performing Arts (Creative Europe)",
+    "url": "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/opportunities/topic-details/crea-cult-2027-euppa",
+    "deadline": "2027-03-02",
+    "sent": "2026-12-03",
+    "why": [],
+    "source": "EU"
+   },
+   {
+    "key": "CFW:https://culturefundingwatch.com/en/opportunities/residency-ljubljana-unesco-city-of-literature-writer-in-the-park-residency-2027-slovenia1250-eur/",
+    "title": "Residency : Ljubljana UNESCO City of Literature: Writer in the Park Residency 2027 (Slovenia)1,250 EUR",
+    "url": "https://culturefundingwatch.com/en/opportunities/residency-ljubljana-unesco-city-of-literature-writer-in-the-park-residency-2027-slovenia1250-eur/",
+    "deadline": null,
+    "sent": "2026-12-03",
+    "why": [],
+    "source": "CFW"
+   },
+   {
+    "key": "CFW:https://culturefundingwatch.com/en/opportunities/competition-gregory-odonoghue-international-poetry-competition-2026e2000/",
+    "title": "Competition  : Gregory O’Donoghue International Poetry Competition 2026(€2,000)",
+    "url": "https://culturefundingwatch.com/en/opportunities/competition-gregory-odonoghue-international-poetry-competition-2026e2000/",
+    "deadline": null,
+    "sent": "2026-12-03",
+    "why": [],
+    "source": "CFW"
+   },
+   {
+    "key": "GrantsGov:362086",
+    "title": "Annual Program Statement (APS) For Fiscal Year 2026 (U.S. Mission to Tunisia)",
+    "url": "https://www.grants.gov/search-results-detail/362086",
+    "deadline": null,
+    "sent": "2026-12-03",
+    "why": [],
+    "source": "GrantsGov"
+   },
+   {
+    "key": "GrantsGov:359120",
+    "title": "Annual Program Statement (APS) for Fiscal Year 2025 (U.S. Mission to Tunisia)",
+    "url": "https://www.grants.gov/search-results-detail/359120",
+    "deadline": null,
+    "sent": "2026-12-03",
+    "why": [],
+    "source": "GrantsGov"
+   },
+   {
+    "key": "CFW:https://culturefundingwatch.com/en/opportunities/residency-granada-unesco-city-of-literature-international-writers-in-residence-programme-2026-spain/",
+    "title": "Residency : Granada UNESCO City of Literature: International Writers in Residence Programme 2026 (Spain)",
+    "url": "https://culturefundingwatch.com/en/opportunities/residency-granada-unesco-city-of-literature-international-writers-in-residence-programme-2026-spain/",
+    "deadline": null,
+    "sent": "2026-12-04",
+    "why": [],
+    "source": "CFW"
+   },
+   {
+    "key": "FES:https://tunisia.fes.de/e/appel-a-proposition.html",
+    "title": "Appel à proposition",
+    "url": "https://tunisia.fes.de/e/appel-a-proposition.html",
+    "deadline": null,
+    "sent": "2026-12-04",
+    "why": [],
+    "source": "FES"
+   }
+  ]
  }
 }
