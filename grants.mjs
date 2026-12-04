@@ -474,28 +474,19 @@ async function buildExcel(calls, file, newKeys = new Set(), monthLabel = '') {
   wb.creator = 'Bibliophile grant finder';
   wb.title = monthLabel ? 'تمويلات ' + monthLabel : 'تمويلات';
   const ws = wb.addWorksheet('التمويلات', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
+  // Only what the team asked for: title, deadline, source, date sent, link.
   ws.columns = [
-    { header: 'التقييم', key: 'stars', width: 9 }, { header: 'النقاط', key: 'score', width: 8 }, { header: 'النوع', key: 'section', width: 16 },
-    { header: 'العنوان', key: 'title', width: 60 }, { header: 'آخر أجل', key: 'deadline', width: 12 }, { header: 'أيام متبقية', key: 'days', width: 10 },
-    { header: 'الأهلية (ذكاء اصطناعي)', key: 'elig', width: 12 }, { header: 'الملخص (ذكاء اصطناعي)', key: 'summary', width: 60 },
-    { header: 'المبلغ', key: 'amount', width: 18 }, { header: 'المنطقة', key: 'region', width: 22 }, { header: 'لماذا يناسب', key: 'why', width: 35 },
-    { header: 'المصدر', key: 'source', width: 14 }, { header: 'الرابط', key: 'link', width: 10 }, { header: 'أُرسل يوم', key: 'sent', width: 12 },
-    { header: 'الحالة (للفريق)', key: 'status', width: 16 }, { header: 'المسؤول', key: 'owner', width: 16 },
+    { header: 'العنوان', key: 'title', width: 70 }, { header: 'آخر أجل', key: 'deadline', width: 14 },
+    { header: 'المصدر', key: 'source', width: 18 }, { header: 'التاريخ', key: 'sent', width: 14 }, { header: 'الرابط', key: 'link', width: 12 },
   ];
   ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF7A4B2A' } };
-  // Newest week first, then by score.
+  // Newest week first, then by score. New this week: yellow. Deadline passed: grey.
   calls = [...calls].sort((a, b) => (b.sent || '').localeCompare(a.sent || '') || (b.score || 0) - (a.score || 0));
   for (const c of calls) {
-    const isNew = newKeys.has(c.key);
     const closed = c.deadline && c.deadline < today;
-    const row = ws.addRow({
-      stars: c.score ? '★'.repeat([...stars(c.score)].length) : '', score: c.score || '', section: c.section === 'members' ? 'للأعضاء' : c.section === 'general' ? 'تمويل عام' : 'للجمعية',
-      title: c.title, deadline: c.deadline || '', days: c.deadline ? (closed ? 'انتهى' : daysBetween(today, c.deadline)) : '', elig: c.ai?.eligible || '',
-      summary: c.ai?.summary || '', amount: c.ai?.amount || '', region: c.region || '', why: (c.why || []).join(' · '), source: c.source,
-      link: { text: 'فتح', hyperlink: c.url }, sent: c.sent || today, status: closed ? 'انتهى الأجل' : isNew ? 'جديد هذا الأسبوع' : 'من أسبوع سابق', owner: '',
-    });
-    if (isNew) row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF6CC' } };
+    const row = ws.addRow({ title: c.title, deadline: c.deadline ? fmt(c.deadline) : 'غير مذكور', source: c.source, sent: fmt(c.sent || today), link: { text: 'فتح الرابط', hyperlink: c.url } });
+    if (newKeys.has(c.key)) row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF6CC' } };
     if (closed) row.font = { color: { argb: 'FF999999' } };
     row.getCell('link').font = { color: { argb: 'FF0563C1' }, underline: true };
     row.alignment = { vertical: 'top', wrapText: true };
