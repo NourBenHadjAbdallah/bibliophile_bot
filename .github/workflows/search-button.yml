@@ -1,0 +1,84 @@
+name: Search on request (🔍 button)
+
+# Every 10 minutes: has someone pressed 🔍 or sent /search in the bot's chat?
+# If yes, run the same search as on Monday (new calls only, never repeats).
+# The Monday list (weekly.yml) is unchanged. Free: this repository is public.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  models: read
+
+jobs:
+  listen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            listen.mjs
+            state
+      - id: check
+        name: Look for a search request in Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node listen.mjs
+
+  search:
+    needs: listen
+    if: needs.listen.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: bibliophile-grants # never at the same time as the Monday run
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Find funding calls and send them to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ON_DEMAND: "1"
+        run: node --max-http-header-size=131072 grants.mjs
+
+      - name: Keep the Excel file
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: bibliophile-funds-request-${{ github.run_number }}
+          path: out/*.xlsx
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Remember what was seen and sent
+        if: always()
+        run: |
+          [ -f state/seen.json ] || exit 0
+          git config user.name "bibliophile-grants-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/seen.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Update seen calls, search on request ($(date -u +%Y-%m-%d))"
+          for attempt in 1 2 3; do
+            git push && exit 0
+            git pull --rebase origin main
+            sleep 5
+          done
+          echo "::error::Could not save state/seen.json."
+          exit 1

@@ -25,6 +25,7 @@ const CONFIG = JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8'));
 const STATE_FILE = join(HERE, 'state', 'seen.json');
 const UA = 'Mozilla/5.0 (compatible; bibliophile-grant-alert/1.0; weekly run)';
 const PAUSE_MS = 1000;
+const ON_DEMAND = process.env.ON_DEMAND === '1'; // started by the 🔍 button, not the Monday schedule
 
 loadDotEnv();
 const DRY = process.env.DRY_RUN === '1';
@@ -124,7 +125,7 @@ function findDeadline(text) {
 function loadState() {
   if (!existsSync(STATE_FILE)) return { seen: {}, sent: {}, month: null };
   const s = JSON.parse(readFileSync(STATE_FILE, 'utf8'));
-  return { seen: s.seen || {}, sent: s.sent || {}, month: s.month || null };
+  return { seen: s.seen || {}, sent: s.sent || {}, month: s.month || null, manualYm: s.manualYm || null, lastRun: s.lastRun || null };
 }
 function saveState(s) { mkdirSync(dirname(STATE_FILE), { recursive: true }); writeFileSync(STATE_FILE, JSON.stringify(s, null, 1) + '\n'); }
 
@@ -437,7 +438,9 @@ function buildMessages(calls, reminders, report, firstRun) {
     { id: 'members', title: '✍️ جوائز وإقامات للأعضاء (كتّاب وشعراء)', list: calls.filter(c => c.section === 'members') },
     { id: 'general', title: '🏛️ تمويلات عامة للجمعيات (ليست خاصة بالثقافة)', list: calls.filter(c => c.section === 'general') },
   ].filter(s => s.list.length);
-  const head = `📚 <b>Bibliophile · قائمة التمويلات · ${fmt(today)}</b>\n` + (firstRun
+  const head = ON_DEMAND
+    ? `🔍 <b>Bibliophile · بحث بطلب · ${fmt(today)}</b>\n` + (calls.length ? `${calls.length} فرصة جديدة منذ آخر بحث.\n📎 جدول الشهر المحدَّث يصل بعد هذه الرسالة.` : 'لا توجد فرص جديدة منذ آخر بحث. القائمة الأسبوعية تصل يوم الاثنين كالعادة.')
+    : `📚 <b>Bibliophile · قائمة التمويلات · ${fmt(today)}</b>\n` + (firstRun
     ? `👋 أول قائمة: أفضل ${calls.length} فرصة مفتوحة الآن. من الأسبوع القادم ستصلكم الفرص الجديدة فقط.`
     : calls.length ? `${calls.length} فرصة جديدة هذا الأسبوع.` : 'لا توجد فرص جديدة مناسبة هذا الأسبوع.') +
     (calls.length ? '\n📎 ملف Excel بكل الفرص يصل بعد هذه الرسالة.' : '');
@@ -451,7 +454,9 @@ function buildMessages(calls, reminders, report, firstRun) {
     }
   }
   if (reminders.length) lines.push({ text: '⏰ <b>تذكير: آجال قريبة</b>\n' + reminders.map(r => `• <a href="${esc(r.url)}">${esc(r.title)}</a>، آخر أجل ${fmt(r.deadline)} (${daysBetween(today, r.deadline)} يوم)`).join('\n'), keys: [] });
-  if (CONFIG.manualLinks?.length && (firstRun || new Date(today).getDate() <= 7)) {
+  // Once a month, however many searches run (weekly + 🔍 button).
+  if (CONFIG.manualLinks?.length && (firstRun || state.manualYm !== today.slice(0, 7))) {
+    state.manualYm = today.slice(0, 7);
     lines.push({ text: '🔗 <b>مواقع تُراجع يدويًا</b> (لا تسمح بالقراءة الآلية)\n' + CONFIG.manualLinks.map(l => `• <a href="${esc(l.url)}">${esc(l.name)}</a>`).join('\n'), keys: [] });
   }
   const src = Object.entries(report).filter(([k, v]) => v && typeof v === 'object' && 'new' in v).map(([k, v]) => `${k} ${v.new}`).join(' · ');
@@ -592,6 +597,7 @@ const messages = buildMessages(calls, reminders, report, firstRun);
 const excel = join(HERE, 'out', `bibliophile-funds-${ym}.xlsx`);
 const monthItems = state.month.items;
 if (monthItems.length) { try { await buildExcel(monthItems, excel, new Set(calls.map(c => c.key)), monthLabel); } catch (e) { report.errors.push('Excel: ' + e.message); } }
+state.lastRun = new Date().toISOString(); // the 🔍 button waits an hour between searches
 const save = () => { if (process.env.NO_SAVE !== '1') saveState(state); };
 
 if (DRY) {
@@ -600,7 +606,8 @@ if (DRY) {
 } else {
   const chat = process.env.TELEGRAM_CHAT_ID;
   for (let i = 0; i < messages.length; i++) {
-    try { await tg('sendMessage', { chat_id: chat, text: messages[i].text, parse_mode: 'HTML', disable_web_page_preview: true }); }
+    const button = i === messages.length - 1 ? { reply_markup: { inline_keyboard: [[{ text: '🔍 ابحث الآن', callback_data: 'search' }]] } } : {};
+    try { await tg('sendMessage', { chat_id: chat, text: messages[i].text, parse_mode: 'HTML', disable_web_page_preview: true, ...button }); }
     catch (e) {
       // Undelivered calls are forgotten so next week sends them; delivered ones are never repeated.
       for (const m of messages.slice(i)) for (const k of m.keys) { delete state.sent[k]; delete state.seen[k]; state.month.items = state.month.items.filter(x => x.key !== k); }
@@ -611,7 +618,7 @@ if (DRY) {
     }
     await sleep(600);
   }
-  if (monthItems.length && existsSync(excel)) {
+  if (monthItems.length && existsSync(excel) && (!ON_DEMAND || calls.length)) {
     const form = new FormData();
     form.append('chat_id', chat);
     form.append('caption', `📊 جدول شهر ${monthLabel}: ${monthItems.length} فرصة (${calls.length} جديدة هذا الأسبوع، بالأصفر)`);
