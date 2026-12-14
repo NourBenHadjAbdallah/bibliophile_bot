@@ -33,6 +33,8 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SUBSCRIBERS_URL: ${{ secrets.SUBSCRIBERS_URL }} # the bot's /subscribers address (approved members)
+          SUBSCRIBERS_KEY: ${{ secrets.SUBSCRIBERS_KEY }}
         run: node --max-http-header-size=131072 grants.mjs # the U.S. Embassy site sends very large headers
 
       - name: Keep the Excel file

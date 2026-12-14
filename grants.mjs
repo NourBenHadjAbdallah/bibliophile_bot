@@ -519,6 +519,18 @@ async function tg(method, body, isForm = false) {
   }
 }
 
+// Approved members: the always-on bot (cloudflare/worker.js) keeps the list; GitHub reads it here.
+async function subscribers() {
+  const url = process.env.SUBSCRIBERS_URL, key = process.env.SUBSCRIBERS_KEY;
+  if (!url || !key) return [];
+  try {
+    const r = await fetch(url, { headers: { Authorization: 'Bearer ' + key } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const ids = (await r.json()).chat_ids || [];
+    return ids.map(String).filter(id => id !== String(process.env.TELEGRAM_CHAT_ID));
+  } catch (e) { console.error('Could not read the member list:', e.message); return []; }
+}
+
 // ---------- main ----------
 
 const state = loadState();
@@ -605,9 +617,9 @@ if (DRY) {
   if (monthItems.length && existsSync(excel)) console.log(`\n[Excel: ${excel}]`);
 } else {
   const chat = process.env.TELEGRAM_CHAT_ID;
+  const button = i => i === messages.length - 1 ? { reply_markup: { inline_keyboard: [[{ text: '🔍 ابحث الآن', callback_data: 'search' }]] } } : {};
   for (let i = 0; i < messages.length; i++) {
-    const button = i === messages.length - 1 ? { reply_markup: { inline_keyboard: [[{ text: '🔍 ابحث الآن', callback_data: 'search' }]] } } : {};
-    try { await tg('sendMessage', { chat_id: chat, text: messages[i].text, parse_mode: 'HTML', disable_web_page_preview: true, ...button }); }
+    try { await tg('sendMessage', { chat_id: chat, text: messages[i].text, parse_mode: 'HTML', disable_web_page_preview: true, ...button(i) }); }
     catch (e) {
       // Undelivered calls are forgotten so next week sends them; delivered ones are never repeated.
       for (const m of messages.slice(i)) for (const k of m.keys) { delete state.sent[k]; delete state.seen[k]; state.month.items = state.month.items.filter(x => x.key !== k); }
@@ -618,14 +630,24 @@ if (DRY) {
     }
     await sleep(600);
   }
-  if (monthItems.length && existsSync(excel) && (!ON_DEMAND || calls.length)) {
+  const sendExcel = async to => {
     const form = new FormData();
-    form.append('chat_id', chat);
+    form.append('chat_id', to);
     form.append('caption', `📊 جدول شهر ${monthLabel}: ${monthItems.length} فرصة (${calls.length} جديدة هذا الأسبوع، بالأصفر)`);
     form.append('document', new Blob([readFileSync(excel)]), excel.split(/[\\/]/).pop());
     try { await tg('sendDocument', form, true); } catch (e) { console.error(e.message); }
+  };
+  const withExcel = monthItems.length && existsSync(excel) && (!ON_DEMAND || calls.length);
+  if (withExcel) await sendExcel(chat);
+  // Approved members (the admin approves them in the bot): same messages. One who blocked the bot is skipped.
+  const members = await subscribers();
+  for (const to of members) {
+    try {
+      for (let i = 0; i < messages.length; i++) { await tg('sendMessage', { chat_id: to, text: messages[i].text, parse_mode: 'HTML', disable_web_page_preview: true, ...button(i) }); await sleep(600); }
+      if (withExcel) await sendExcel(to);
+    } catch (e) { console.error(`Member ${to}: ${e.message.split('\n')[0]}`); }
   }
-  console.log(`Sent ${messages.length} message(s), ${calls.length} call(s).`);
+  console.log(`Sent ${messages.length} message(s), ${calls.length} call(s), to the admin and ${members.length} member(s).`);
 }
 save();
 if (report.errors.length) console.error('Problems:', report.errors.join(' | '));

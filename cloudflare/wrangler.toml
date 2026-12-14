@@ -1,0 +1,15 @@
+# Bibliophile bot (always on): admin approval + 🔍 search button. Code: worker.js
+name = "bibliophile-bot"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# Approved / waiting / removed users. Created with:  npx wrangler kv namespace create bibliophile-users
+[[kv_namespaces]]
+binding = "USERS"
+id = "b893ded1397f4b91a5d4edacc3de8649"
+
+[vars]
+GITHUB_REPO = "NourBenHadjAbdallah/bibliophile_bot"
+
+# Secrets (never in this file), set with set-secrets.ps1 (reads ../.env):
+#   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (= the admin), GITHUB_TOKEN, WEBHOOK_SECRET, API_KEY
